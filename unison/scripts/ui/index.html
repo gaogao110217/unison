@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-deskview'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>Unison</title>
+<style>/*THEME*/</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+ <symbol id="i-brand" viewBox="0 0 24 24"><path d="M5 16.5A8.3 8.3 0 0 1 2 10c0-4 4-7.5 9.7-7.5S22 6 22 10.6s-4 8.1-10 8.1a12 12 0 0 1-3.1-.4L3 21Z"/><path stroke-width="2.5" d="M8 10.7h.01m4 0h.01m4 0h.01"/></symbol>
+ <symbol id="i-new" viewBox="0 0 24 24"><path d="M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-7M9 15l.8-3.6L19 2.2a1.8 1.8 0 0 1 2.6 2.6L12.4 14Z"/></symbol>
+ <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M9 4v16M5.5 8h.4m-.4 4h.4"/></symbol>
+ <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.3 7M3 4v6h6m3-3v5l3 2"/></symbol>
+ <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2.5 6a2 2 0 0 1 2-2h5l2.5 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4.5a2 2 0 0 1-2-2Zm0 4H22"/></symbol>
+ <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" stroke="none" d="M12 3a9 9 0 0 1 0 18Z"/></symbol>
+ <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+ <symbol id="i-send" viewBox="0 0 24 24"><path stroke-width="2.2" d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path stroke-width="2.2" d="m4 12 5 5L20 6"/></symbol>
+ <symbol id="i-auto" viewBox="0 0 24 24"><path d="M9 5c.9 5 2.8 7 7 8-4.2 1-6.1 3-7 8-1-5-2.8-7-7-8 4.2-1 6-3 7-8ZM18 2v7m-3.5-3.5h7"/></symbol>
+ <symbol id="i-task" viewBox="0 0 24 24"><path d="m3 6 2 2 4-5m-6 13 2 2 4-5M13 6h8m-8 10h8"/></symbol>
+ <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1 7M4 4v6h6"/></symbol>
+ <symbol id="i-codex" viewBox="0 0 24 24"><path d="M7 10.5 10.5 14 7 17.5M13 17.5h4M4.5 18.5C.5 16 1.5 10.5 5 9c.5-6.5 10-8.5 13-1.5 5.5 1 6 9.5 1.5 11.5" stroke-width="2"/></symbol>
+ <symbol id="i-antigravity" viewBox="0 0 24 24"><path d="M1.5 18C6.8 17 7.2 4.5 12 4.5S17.2 17 22.5 18M5 19C9 17 10.1 10 12 10s3 7 7 9" stroke-width="2.2"/></symbol>
+ <symbol id="i-deepseek" viewBox="0 0 24 24"><path d="M2 9c3-4 8-3.5 11 .5 2 2.5 3.7 2 4.7.7C17 8 17.8 6 20 5c-.2 2 1.2 3.3 2.5 4.2l-3.3 2C17 20 6 21.4 2 9Z"/><path d="M9 10.5c2 3 3.5 4 7 4M5.5 9.8h.01"/></symbol>
+</svg>
+<div class="shell" id="shell">
+<aside id="rail" aria-label="讨论导航">
+  <div class="brand"><svg aria-hidden="true" viewBox="0 0 100 100" style="width:32px;height:32px;stroke:none"><rect x="1" y="1" width="98" height="98" rx="23" fill="#152036"/><g stroke="#f8f8f2" fill="none" stroke-width="7.5" stroke-linecap="round"><path d="M22 26V50a28 28 0 0 0 56 0V26M36 34V50a14 14 0 0 0 28 0V34"/><path stroke="#8acbff" d="M50 22V50"/></g></svg>Unison<button id="collapse" class="icon" aria-label="收起侧栏" title="收起侧栏" data-icon="sidebar"></button></div>
+  <button id="new" class="new"><span data-icon="new"></span>新建讨论<kbd>Ctrl N</kbd></button>
+  <section id="members"><h2>协作成员与模型</h2><div id="agents"></div></section>
+  <section id="modelPicker" aria-label="选择模型" hidden>
+    <div class="modelHeader">
+      <button id="modelBack" class="icon" data-icon="next" aria-label="返回协作成员" title="返回协作成员"></button>
+      <h2 id="modelAgent"></h2>
+      <button id="modelRefresh" class="icon" data-icon="retry" aria-label="刷新模型列表" title="刷新模型列表"></button>
+    </div>
+    <div id="families" role="group" aria-label="筛选模型系列">
+      <button data-family="">全部</button><button data-family="gemini">Gemini</button><button data-family="claude">Claude</button>
+    </div>
+    <div id="modelList" role="group" aria-label="可选模型"></div>
+    <p id="modelNote" role="status"></p>
+  </section>
+  <section class="recent"><div class="section-title"><h2 id="pastTitle">最近讨论</h2><button id="history">全部<span data-icon="next"></span></button></div>
+    <div id="historyList"></div></section>
+  <div class="bottom"><button id="folder"><span data-icon="folder"></span>打开记录目录</button>
+   <button id="theme" class="icon" data-icon="theme" aria-label="切换外观" title="切换外观"></button></div>
+</aside>
+<main>
+  <header><button id="expand" class="icon" aria-label="展开侧栏" title="展开侧栏" data-icon="sidebar"></button>
+    <strong id="title">讨论室</strong><span id="status" role="status">准备就绪</span>
+    <div class="actions">
+      <button id="retry" hidden><span data-icon="retry"></span><span id="retryLabel">重新讨论</span></button>
+      <button id="final" hidden>只看汇总</button>
+      <button id="copy" hidden><span data-icon="copy"></span><span id="copyLabel">复制汇总</span></button>
+      <button id="themeTop" title="切换外观" aria-label="切换外观" class="icon" data-icon="theme"></button>
+    </div>
+  </header>
+  <div id="steps" hidden></div>
+  <div id="workarea" class="empty">
+    <div id="thread" role="log" aria-label="讨论记录" tabindex="0" hidden><div id="posts" class="column"></div></div>
+    <div id="hero" class="column">
+      <h1>今天想一起做点什么？</h1>
+      <p>和三位助手聊聊想法，或交给他们一项任务。</p>
+    </div>
+    <div id="dock" class="column">
+      <div id="feedback" hidden role="status"></div>
+      <div id="composer">
+        <textarea id="input" rows="2" maxlength="36000" placeholder="输入问题或任务…" aria-label="输入消息" spellcheck="false"></textarea>
+        <div class="tools">
+          <div class="modes" role="group" aria-label="选择本条消息的处理方式">
+            <button data-mode="auto" aria-pressed="true"><span data-icon="auto"></span>自动判断</button>
+            <button data-mode="chat" aria-pressed="false"><span data-icon="brand"></span>一起聊天</button>
+            <button data-mode="task" aria-pressed="false"><span data-icon="task"></span>分工执行</button>
+          </div>
+          <div class="sendgroup">
+           <button id="stop" hidden><span data-icon="stop"></span>停止</button>
+           <button id="send" disabled title="Ctrl + Enter 发送"><span id="sendLabel">发送</span><span data-icon="send"></span></button>
+          </div>
+        </div>
+      </div>
+      <div class="hint"><span id="meter">自动判断消息类型</span><span>Ctrl + Enter 发送</span></div>
+    </div>
+    <div id="suggestions" class="column">
+      <button data-example="你们觉得，未来的工作方式会有什么变化？"><span data-icon="brand"></span><span>你们觉得，未来的工作方式会有什么变化？</span><span data-icon="arrow"></span></button>
+      <button data-example="为一个记账应用设计首页，给出布局、核心流程和验收用例。"><span data-icon="task"></span><span>为记账应用设计首页，梳理核心流程和验收用例</span><span data-icon="arrow"></span></button>
+    </div>
+  </div>
+  <footer>消息由三方在线服务处理，会使用各自账号的额度。请勿发送敏感信息。</footer>
+  <button id="jump" hidden>查看最新发言 ↓</button>
+</main>
+</div>
+<script nonce="deskview">/*LOGIC*/</script></body></html>
