@@ -2,6 +2,14 @@
 
 **Unison** 是一个面向 Windows 的多 Agent 协同工作台，让 **Codex**、**Antigravity** 和 **DeepSeek Harness** 能够一起讨论、认领任务、协调分工、并行执行、交叉评审与汇总交付。
 
+## 界面预览
+
+### 桌面讨论室
+![Unison 桌面讨论室](docs/unison-desktop.png)
+
+### 安装向导（自动检测本机 AI 客户端与运行环境）
+<img src="docs/unison-installer.png" alt="Unison 安装向导" width="600" />
+
 ## 主要特性
 
 - **桌面讨论室**：内置基于 WebView2 的现代桌面界面（无 WebView2 时自动回退经典界面），支持多轮讨论、随时插话修订与历史记录回溯。
@@ -15,7 +23,7 @@
 
 ## 快速安装
 
-1. 前往本仓库的 [Releases](../../releases) 页面下载最新的 **`Unison-Setup.exe`**。
+1. 前往本仓库的 [Releases](https://github.com/gaogao110217/unison/releases) 页面下载最新的 **`Unison-Setup.exe`**。
 2. 双击运行安装向导：
    - 安装程序会自动扫描本机已安装的 **Codex**、**Antigravity**、**DeepSeek Harness** 以及 **Python 3.10+**。
    - 确认需要同步安装 Skill 的客户端与安装目录，点击 **开始安装**。

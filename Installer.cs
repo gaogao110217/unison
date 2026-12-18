@@ -541,10 +541,12 @@ namespace UnisonSetup
             _summaryBadge = new Label
             {
                 Text = "正在扫描...",
-                AutoSize = true,
+                AutoSize = false,
+                Size = new Size(150, 20),
+                TextAlign = ContentAlignment.MiddleRight,
                 ForeColor = Color.FromArgb(37, 99, 235),
                 Font = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Bold),
-                Location = new Point(470, y + 1)
+                Location = new Point(422, y)
             };
             Controls.Add(_summaryBadge);
 
@@ -594,7 +596,9 @@ namespace UnisonSetup
             _pythonStatusLabel = new Label
             {
                 Text = "Python 3.10+：正在检测...",
-                AutoSize = true,
+                AutoSize = false,
+                AutoEllipsis = true,
+                Size = new Size(492, 22),
                 Location = new Point(12, 11),
                 ForeColor = Color.FromArgb(51, 65, 85)
             };
