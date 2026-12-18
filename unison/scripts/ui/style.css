@@ -67,6 +67,38 @@ kbd{font-size:12px;font-weight:500;margin-left:auto}
 #modelNote,#modelList p{color:var(--secondary);font-size:13px;padding:8px;overflow-wrap:anywhere}
 #modelNote{border-top:1px solid var(--divider);padding-top:12px}
 #modelNote.problem{color:var(--warning)}
+#modelPicker{gap:8px}
+#modelPicker #modelNote{padding:4px 8px;border:0}
+#applyModel{justify-content:center}
+#runBar,#effortRow{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#runBar{margin:0 0 4px;flex-wrap:wrap;gap:4px}
+#effortRow{padding:8px 4px 0;border-top:1px solid var(--divider);font-size:14px}
+#runBar button,#runBar select,#effort{font:inherit;font-size:14px;font-weight:500;color:var(--secondary);padding:0 8px;height:44px;min-width:44px}
+#runBar select,#effort{cursor:pointer;border-radius:12px;border:1px solid transparent;background:var(--background)}
+#effort{background:var(--background);border-color:var(--divider);max-width:132px}
+#runBar select:hover:enabled,#effort:hover:enabled{background:var(--hover)}
+#runBar select:active:enabled,#effort:active:enabled{background:var(--down)}
+#runBar select:disabled,#effort:disabled{opacity:.6;cursor:default}
+#runBar select:focus-visible,#effort:focus-visible{outline:2px solid var(--focus)}
+#project{flex:1 1 112px;justify-content:flex-start;min-width:96px}
+#projectName{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#project svg{width:20px;height:20px}
+#runBar #access[data-mode=full],#scopeHint.danger{color:var(--warning);font-weight:600}
+#runBar #access[data-mode=workspace],#group[aria-checked=true],#runBar #speed.fast{color:var(--accent)}
+#group i{display:block;width:32px;height:20px;padding:4px;border-radius:12px;background:var(--tertiary)}
+#group i:after{display:block;content:"";width:12px;height:12px;border-radius:100%;background:var(--background)}
+#group[aria-checked=true] i{background:var(--accent)}
+#group[aria-checked=true] i:after{transform:translateX(12px);background:var(--onAccent)}
+#scopeHint{font-size:13px;color:var(--secondary);padding:0 8px 8px;overflow-wrap:anywhere}
+.scopeRecord{display:block;font-size:13px;color:var(--secondary);overflow-wrap:anywhere;margin-bottom:4px}
+#confirmFull{width:min(440px,90%);padding:24px;border:1px solid var(--divider);border-radius:20px;background:var(--background);color:var(--primary)}
+#confirmFull::backdrop{background:color-mix(in srgb,var(--primary) 24%,transparent)}
+#confirmTitle{font-size:20px;color:var(--primary)}
+#confirmFull p{margin:16px 0;color:var(--secondary)}
+#confirmPath{display:block;font-size:14px;overflow-wrap:anywhere}
+#confirmFull form{margin-top:20px;display:flex;gap:8px;justify-content:flex-end}
+#confirmFull button[value=yes]{color:var(--warning);font-weight:600}
+@media(max-height:660px){#workarea.empty #hero{padding-bottom:8px}#workarea.empty #suggestions{margin-top:8px}}
 .member small,.entry small{font-size:12px;color:var(--secondary)}
 .member .busy{color:var(--accent);font-weight:600}
 .member .error{color:var(--warning)}
@@ -74,8 +106,20 @@ kbd{font-size:12px;font-weight:500;margin-left:auto}
 .recent{display:flex;flex-direction:column;min-height:0;flex:1;border-top:1px solid var(--divider);padding-top:8px}
 .section-title,.bottom{display:flex;align-items:center;justify-content:space-between}
 .section-title h2{padding-left:8px}
-#history{padding:0 8px;gap:0;color:var(--secondary);font-size:13px}
+#history,#archiveList{padding:0 8px;gap:0;color:var(--secondary);font-size:13px}
+#archiveList{margin-left:auto}
 #history svg{width:16px;height:16px}
+#history[aria-expanded=true] svg{transform:rotate(90deg)}
+#archiveNotice{padding:4px 8px;color:var(--secondary);font-size:13px}
+#archiveNotice.warn{color:var(--warning)}
+.historyRow{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center}
+.historyRow .entry{min-width:0}
+.historyRow .icon svg{width:18px;height:18px}
+.historyRow .icon:hover,.historyRow .icon:focus-visible{color:var(--accent)}
+#archiveCurrent{padding:0 8px;gap:4px}
+#archiveCurrent.archived{color:var(--selected);background:var(--tint)}
+#archiveCurrent.archived:hover{background:var(--hover)}
+@media(max-width:1060px){#archiveCurrent span{display:none}}
 #historyList{overflow:auto;min-height:0;scrollbar-width:thin;padding:4px;flex:1}
 #historyList>p{padding:4px;color:var(--tertiary);font-size:14px}
 .entry{display:block;width:100%;text-align:left;padding:8px;font-size:14px;font-weight:400}
@@ -204,3 +248,30 @@ footer{text-align:center;color:var(--tertiary);font-size:12px;padding:12px 16px 
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
   button:active:enabled{transform:none}
 }
+
+.checking>:not(#usagePanel){display:none}
+#usagePanel{min-height:0;display:flex;flex:1;flex-direction:column;gap:8px}
+#usagePanel h2,#usagePanel h3{font-size:16px;color:var(--primary)}
+#usageBack svg{transform:rotate(180deg)}
+#usageScroll{overflow:auto;scrollbar-width:thin;min-height:0;flex:1;padding:0 8px}
+#usageRows section{padding:16px 0;border-top:1px solid var(--divider)}
+#usagePanel p,#saved{font-size:13px;color:var(--secondary);margin:4px 0}
+#saved:empty{display:none}
+#usageRows strong{display:block;font-size:14px;margin-top:8px}
+#usageRows .quotaLine strong{margin:0}
+#usageRows progress{display:block;margin:4px 0;width:100%;height:8px;accent-color:var(--secondary)}
+#usageRows label,.quotaLine{display:flex;align-items:center;justify-content:space-between;font-size:14px;margin-top:8px}
+#usageRows input,#lang{width:84px;height:44px;font:inherit;font-size:14px;padding:4px;border:1px solid var(--divider);border-radius:8px;background:var(--background);color:var(--primary)}
+#lang{width:88px;cursor:pointer}
+#lang:hover,#usageRows input:hover{border-color:var(--edge)}
+#lang:active{background:var(--down)}
+#lang:focus-visible,#usageRows input:focus-visible{outline:2px solid var(--focus)}
+#saveLimits{justify-content:center}
+#usageOpen{padding:0 4px;font-size:14px}
+.low,#usagePanel .low,#usageAlert{color:var(--warning);font-weight:600}
+#usageOpen.low:before{content:"!";font-weight:700}
+#usageAlert{text-align:center;font-size:13px;padding:4px 16px;max-height:52px;overflow:auto}
+#usageAlert:not([hidden])+footer{padding-top:4px}
+html[lang=en] .member strong{font-size:14px}
+@media(max-width:760px){.actions [data-icon]:not(button){display:none}header{gap:4px;padding-inline:8px}.actions button{font-size:13px;padding-inline:8px}}
+@media(max-height:600px){#hero{padding-bottom:12px}#suggestions{margin-top:8px}#suggestions button{min-height:44px}}

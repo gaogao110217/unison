@@ -98,7 +98,11 @@ def synthesis(plan, results):
             "\n\n下列 JSON 是参考材料。\n" + json.dumps(inputs, ensure_ascii=False))
 
 
-def command(name, exe, prompt, cwd, timeout, model=""):
+def command(name, exe, prompt, cwd, timeout, model="", *, effort="", speed="", group=False, access="read"):
+    policies={"read":"read-only","workspace":"workspace-write","full":"danger-full-access"}
+    if access not in policies or speed not in ("","default","priority") or (
+            effort and effort not in (models.DEEP_LEVELS if name=="deepseek" else models.LEVELS)):
+        raise WorkerError("无效的运行设置。")
     if model and (not models.VALID.fullmatch(model) or
                   (name=="deepseek" and model not in models.DEEP)):
         raise WorkerError("模型标识无效，请重新选择。")
@@ -110,13 +114,22 @@ def command(name, exe, prompt, cwd, timeout, model=""):
     env["AI_TEAM_WORKER"] = "1"
     if name == "codex":
         args = [exe, "exec", "--ephemeral", "--skip-git-repo-check", "--sandbox",
-                "read-only", "--color", "never", "-o", cwd / "answer.txt", "-"]
+                policies[access], "--color", "never", "-o", cwd / "answer.txt", "-"]
+        for option,value in (("model_reasoning_effort",effort),("service_tier",speed)):
+            if value:
+                args[2:2]=["-c",option+"="+json.dumps(value)]
         if model:
             args[2:2]=["--model",model]
     elif name == "antigravity":
         args = [exe, "--input-format", "stream-json", "--output-format", "stream-json",
-                "--print-timeout", f"{timeout}s", "--sandbox", "--disable-slash-commands",
-                "--settings", json.dumps({"permissions": {"deny": DENY}})]
+                "--print-timeout", f"{timeout}s", "--disable-slash-commands"]
+        if access=="read":
+            args.extend(["--sandbox","--settings", json.dumps({"permissions": {"deny": DENY}})])
+        elif access=="workspace":
+            args.extend(["--sandbox","--mode","accept-edits","--settings",
+                         json.dumps({"toolPermission":"proceed-in-sandbox","permissions":{"deny":["mcp(*)"]}})])
+        else:
+            args.append("--dangerously-skip-permissions")
         if model:
             args.extend(["--model",model])
         prompt = json.dumps({"event": "user", "message": {"content": prompt}},
@@ -126,15 +139,21 @@ def command(name, exe, prompt, cwd, timeout, model=""):
         entry = exe.parent / "resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js"
         env["ELECTRON_RUN_AS_NODE"] = "1"
         config=HERE / "account.yml"
-        if model:
-            # An independent overlay per invocation keeps parallel calls isolated.
-            template=config.read_text(encoding="utf-8-sig")
-            if template.count("model: deepseek-flash") != 1:
-                raise WorkerError("DeepSeek 模型配置无法识别，请检查账号配置。")
-            config=cwd / "model.yml"
-            config.write_text(template.replace("model: deepseek-flash","model: "+model), encoding="utf-8")
+        # Keep generated overrides outside the chosen project, including in full access.
+        template=config.read_text(encoding="utf-8-sig")
+        if template.count("model: deepseek-flash") != 1:
+            raise WorkerError("DeepSeek 模型配置无法识别，请检查账号配置。")
+        config=cwd / "model.yml"
+        line="model: "+(model or "deepseek-flash")
+        if effort:
+            line+="\n    reasoningEffort: "+json.dumps(effort)
+        template=template.replace("model: deepseek-flash",line)
+        template+="\n- id: agent-team\n  config:\n    defaultEnabled: "+json.dumps(bool(group))+"\n"
+        if effort:
+            template+="- id: llm-deepseek-account\n  config:\n    reasoningEffort: "+json.dumps(effort)+"\n"
+        config.write_text(template, encoding="utf-8")
         args = [exe, "--expose-internals", entry, "headless", "--patch", config,
-                "--permission-mode", "read-only", "--approval-policy", "never", "--json", "-"]
+                "--permission-mode", policies[access], "--approval-policy", "never", "--json", "-"]
     return [str(arg) for arg in args], env, prompt.encode("utf-8")
 
 
@@ -202,20 +221,28 @@ def extract(name, code, stdout, stderr, cwd):
     return answer.strip()
 
 
-def invoke(name, exe, prompt, timeout, stop, model=""):
+def invoke(name, exe, prompt, timeout, stop, model="", *, effort="", speed="", group=False,
+           access="read", workspace=""):
     if not exe:
         raise WorkerError(f"未找到 {NAMES[name]} 的命令行入口。")
     if stop.is_set():
         raise WorkerError("已取消")
     with tempfile.TemporaryDirectory(prefix=f"ai-team-{name}-", ignore_cleanup_errors=True) as folder:
         cwd = Path(folder)
-        args, env, data = command(name, exe, prompt, cwd, timeout, model) if model else command(name, exe, prompt, cwd, timeout)
+        run_dir=cwd
+        if access!="read":
+            project=Path(workspace)
+            if not project.is_absolute() or not project.is_dir() or project.resolve()!=project:
+                raise WorkerError("工作区不可用，请重新选择文件夹。")
+            run_dir=project
+        args, env, data = command(name, exe, prompt, cwd, timeout, model, effort=effort,
+                                  speed=speed,group=group,access=access)
         # On Windows communicate(input=...) may block writing a full pipe before
         # the timeout starts. A delete-on-close stdin handle avoids that write.
         with tempfile.TemporaryFile(mode="w+b") as source:
             source.write(data)
             source.seek(0)
-            proc = sp.Popen(args, cwd=cwd, env=env, shell=False, creationflags=NO_WINDOW,
+            proc = sp.Popen(args, cwd=run_dir, env=env, shell=False, creationflags=NO_WINDOW,
                             stdin=source, stdout=sp.PIPE, stderr=sp.PIPE)
         until = time.monotonic() + timeout
         try:
@@ -243,10 +270,10 @@ def invoke(name, exe, prompt, timeout, stop, model=""):
 
 def with_models(invoke_fn, selection):
     selected=dict(selection)
-    def call(name, exe, prompt, timeout, stop):
+    def call(name, exe, prompt, timeout, stop, **options):
         if selected.get(name):
-            return invoke_fn(name, exe, prompt, timeout, stop, model=selected[name])
-        return invoke_fn(name, exe, prompt, timeout, stop)
+            options["model"]=selected[name]
+        return invoke_fn(name, exe, prompt, timeout, stop, **options)
     return call
 
 

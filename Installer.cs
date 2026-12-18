@@ -450,7 +450,7 @@ namespace UnisonSetup
 
     internal sealed class SetupForm : Form
     {
-        private const string AppVersion = "1.0.0";
+        private const string AppVersion = "1.1.0";
         private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Unison";
 
         private EnvReport _report;

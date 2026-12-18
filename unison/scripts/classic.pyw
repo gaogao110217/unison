@@ -5,7 +5,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
 
-from roundtable import Room, BASE, NAMES, PEOPLE, PHASES, MAPPING, shorten
+from roundtable import Room, BASE, NAMES, PEOPLE, PHASES, MAPPING, shorten, archived, set_archived
 from intent import MODES
 
 WHITE = "#ffffff"
@@ -465,31 +465,60 @@ class Panel:
         win.geometry("650x400")
         win.transient(self.root)
         win.grab_set()
-        label(win,"选择一场讨论继续",13,SLATE,True).pack(anchor="w",padx=18,pady=12)
+        header=tk.Frame(win,bg=WHITE)
+        header.pack(fill="x",padx=18,pady=12)
+        heading=label(header,"选择一场讨论继续",13,SLATE,True)
+        heading.pack(side="left")
         row=tk.Frame(win,bg=WHITE)
         row.pack(side="bottom",fill="x",pady=10,padx=18)
-        entries=tk.Listbox(win,font=font(),relief="flat",bg=SIDE,fg=SLATE,bd=0,
+        entries=tk.Listbox(win,font=font(),relief="flat",bg=SIDE,fg=SLATE,bd=0,exportselection=False,
                            highlightthickness=0,selectbackground=TEAL,activestyle="none")
         entries.pack(fill="both",expand=True,padx=18)
         paths=[]
-        for path in sorted(self.base.glob("*/conversation.json"),key=lambda p:p.stat().st_mtime,reverse=True):
-            try:
-                room=Room.load(path.parent)
-                goal=next(m["text"] for m in room.messages if m["who"]=="user")
-                t=time.strftime("%m/%d %H:%M",time.localtime(path.stat().st_mtime))
-                entries.insert("end",f"  {t}    {room.rev} 轮    {shorten(goal,35).replace(chr(10),' ')}")
-                paths.append(path.parent)
-            except (OSError,ValueError,KeyError,StopIteration,TypeError):
-                continue
+        show_archived=False
+        def refresh():
+            entries.delete(0,"end")
+            paths.clear()
+            heading.configure(text="已归档" if show_archived else "选择一场讨论继续")
+            toggle.configure(text="返回" if show_archived else "已归档")
+            for path in sorted(self.base.glob("*/conversation.json"),key=lambda p:p.stat().st_mtime,reverse=True):
+                try:
+                    if path.is_symlink() or path.parent.resolve().parent!=self.base.resolve() or archived(path.parent)!=show_archived:
+                        continue
+                    room=Room.load(path.parent)
+                    goal=next(m["text"] for m in room.messages if m["who"]=="user")
+                    t=time.strftime("%m/%d %H:%M",time.localtime(path.stat().st_mtime))
+                    entries.insert("end",f"  {t}    {room.rev} 轮    {shorten(goal,35).replace(chr(10),' ')}")
+                    paths.append(path.parent)
+                except (OSError,ValueError,KeyError,StopIteration,TypeError):
+                    continue
+            change.configure(text="恢复会话" if show_archived else "归档会话",state="normal" if paths else "disabled")
+            if paths:
+                entries.selection_set(0)
+            else:
+                entries.insert("end","  暂无已归档会话。" if show_archived else "  还没有保存的讨论。")
+        def switch_view():
+            nonlocal show_archived
+            show_archived=not show_archived
+            refresh()
+        def move():
+            if entries.curselection() and paths:
+                try:
+                    set_archived(self.base,paths[entries.curselection()[0]],not show_archived)
+                except (OSError,ValueError,RuntimeError):
+                    heading.configure(text="无法更新归档，请重试。")
+                    return
+                refresh()
         def reopen(event=None):
             if entries.curselection() and paths:
                 selected=Room.load(paths[entries.curselection()[0]])
                 self.switch(selected)
                 win.destroy()
-        if not paths:
-            entries.insert("end","  还没有保存的讨论。")
-        else:
-            entries.selection_set(0)
+        toggle=btn(header,"已归档",switch_view,"soft")
+        toggle.pack(side="right")
+        change=btn(row,"归档会话",move,"soft")
+        change.pack(side="right",padx=8)
+        refresh()
         entries.bind("<Double-Button-1>",reopen)
         entries.bind("<Return>",reopen)
         btn(row,"打开讨论",reopen,"main").pack(side="right")

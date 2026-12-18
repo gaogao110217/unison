@@ -14,6 +14,8 @@ CACHE = ROOT / "model-list.json"
 PEOPLE = ("codex", "antigravity", "deepseek")
 DEEP = {"deepseek-flash":"DeepSeek V4.1 Flash", "deepseek-v4-pro":"DeepSeek V4 Pro"}
 DEFAULT = {"codex":"客户端默认", "antigravity":"客户端默认", "deepseek":DEEP["deepseek-flash"]}
+LEVELS=("minimal","low","medium","high","xhigh","max","ultra","persistent")
+DEEP_LEVELS=("off","low","high","max")
 VALID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.:+/-]{0,119}")
 HIDDEN = getattr(sp,"CREATE_NO_WINDOW",0)
 
@@ -59,19 +61,46 @@ def label(n, model, options):
     return options.get(n,{}).get(model,model) if model else DEFAULT[n]
 
 
-def select(n,model,options):
+def tuning():
+    raw=load(PREF)
+    return dict(speed=raw.get("speed") if raw.get("speed") in ("default","priority") else "",
+                team=raw.get("team") is True,
+                codexEffort=raw.get("codexEffort") if raw.get("codexEffort") in LEVELS else "",
+                deepseekEffort=raw.get("deepseekEffort") if raw.get("deepseekEffort") in DEEP_LEVELS else "")
+
+
+def quick(name,value):
+    if not ((name=="speed" and value in ("","default","priority")) or
+            (name=="team" and type(value)==bool)):
+        raise ValueError("无效设置")
+    save(PREF,{**current(),**tuning(),name:value})
+
+
+def select(n,model,options,effort="",caps=None):
     if n not in PEOPLE or not isinstance(model,str) or (model and model not in options[n]):
         raise ValueError("无效模型")
+    settings=tuning()
+    if n=="codex":
+        levels=(caps or {}).get(model,{}).get("levels",[])
+        if effort and (effort not in LEVELS or effort not in levels):
+            raise ValueError("无效强度")
+        settings["codexEffort"]=effort
+        if settings["speed"]=="priority" and not (caps or {}).get(model,{}).get("fast",True):
+            settings["speed"]=""
+    elif n=="deepseek":
+        if effort and effort not in DEEP_LEVELS:
+            raise ValueError("无效强度")
+        settings["deepseekEffort"]=effort
     prefs=current()
     if not model or (n=="deepseek" and model=="deepseek-flash"):
         prefs.pop(n,None)
     else:
         prefs[n]=model
-    save(PREF,prefs)
+    save(PREF,{**prefs,**settings})
     return prefs
 
 
-def list_codex(exe,cwd):
+def codex_request(exe,cwd,method,params):
     p=sp.Popen([str(exe),"app-server","--listen","stdio://"],stdin=sp.PIPE,
                stdout=sp.PIPE,stderr=sp.DEVNULL,cwd=cwd,creationflags=HIDDEN)
     timer=threading.Timer(20,p.kill)
@@ -93,8 +122,7 @@ def list_codex(exe,cwd):
     try:
         request("initialize",{"clientInfo":{"name":"ai_team","version":"1.0.0"}},1)
         request("initialized",{})
-        result=request("model/list",{"limit":100,"includeHidden":False},2)
-        return clean({m["model"]:m["displayName"] for m in result["data"] if not m.get("hidden")})
+        return request(method,params,2)
     finally:
         try:
             p.stdin.close()
@@ -104,6 +132,20 @@ def list_codex(exe,cwd):
             p.wait()
         timer.cancel()
         p.stdout.close()
+
+
+def list_codex(exe,cwd):
+    result=codex_request(exe,cwd,"model/list",{"limit":100,"includeHidden":False})
+    options=clean({m["model"]:m["displayName"] for m in result["data"] if not m.get("hidden")})
+    caps={}
+    for m in result["data"]:
+        if m["model"] not in options: continue
+        levels=[i["reasoningEffort"] for i in m.get("supportedReasoningEfforts",[]) if i.get("reasoningEffort") in LEVELS]
+        caps[m["model"]]=dict(levels=levels,fast="fast" in (m.get("additionalSpeedTiers") or []) or
+                            any(t.get("id")=="priority" for t in m.get("serviceTiers") or []))
+        if m.get("isDefault"):
+            caps[""]=caps[m["model"]]
+    return options,caps
 
 
 def list_agy(exe,cwd):
@@ -122,6 +164,8 @@ def list_agy(exe,cwd):
 class Catalog:
     def __init__(self):
         self.options=choices()
+        self.caps=load(CACHE).get("caps",{})
+        if not isinstance(self.caps,dict): self.caps={}
         self.prefs=current()
         self.busy=set()
         self.warnings={}
@@ -136,7 +180,7 @@ class Catalog:
             if key in self.busy or (name and key!=name):
                 continue
             last=self.updated.get(key)
-            if not name and self.options[key] and isinstance(last,(int,float)) and 0<=time.time()-last<43200:
+            if not name and (key!="codex" or self.caps) and self.options[key] and isinstance(last,(int,float)) and 0<=time.time()-last<43200:
                 continue
             self.busy.add(key)
             self.warnings.pop(key,None)
@@ -158,6 +202,9 @@ class Catalog:
             changes,self.pending=self.pending,{}
         for n,items in changes.items():
             self.busy.discard(n)
+            if n=="codex" and items:
+                items,caps=items
+                if items: self.caps=caps
             if items:
                 self.options[n]=items
                 self.updated[n]=time.time()
@@ -165,12 +212,14 @@ class Catalog:
                 self.warnings[n]="刷新失败，保留上次列表。" if self.options[n] else "未取得列表，请检查登录后刷新。"
         if changes:
             try:
-                save(CACHE,dict(self.options,updated=self.updated))
+                save(CACHE,dict(self.options,updated=self.updated,caps=self.caps))
             except OSError:
                 pass
         return bool(changes)
 
     def packet(self):
-        return dict(type="models",options=self.options,selected=self.prefs,
+        self.prefs=current()
+        return dict(type="models",options=self.options,selected=self.prefs,caps=self.caps,
+                    tuning=tuning(),deepLevels=DEEP_LEVELS,
                     busy=sorted(self.busy),warnings=self.warnings,defaults=DEFAULT)
 

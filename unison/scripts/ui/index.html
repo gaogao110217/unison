@@ -9,6 +9,8 @@
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+ <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="4" rx="1.5"/><path d="M4 8v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M9.5 12h5"/></symbol>
+ <symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 12v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M12 15V3m-5 5 5-5 5 5"/></symbol>
  <symbol id="i-brand" viewBox="0 0 24 24"><path d="M5 16.5A8.3 8.3 0 0 1 2 10c0-4 4-7.5 9.7-7.5S22 6 22 10.6s-4 8.1-10 8.1a12 12 0 0 1-3.1-.4L3 21Z"/><path stroke-width="2.5" d="M8 10.7h.01m4 0h.01m4 0h.01"/></symbol>
  <symbol id="i-new" viewBox="0 0 24 24"><path d="M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-7M9 15l.8-3.6L19 2.2a1.8 1.8 0 0 1 2.6 2.6L12.4 14Z"/></symbol>
  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M9 4v16M5.5 8h.4m-.4 4h.4"/></symbol>
@@ -43,11 +45,25 @@
       <button data-family="">全部</button><button data-family="gemini">Gemini</button><button data-family="claude">Claude</button>
     </div>
     <div id="modelList" role="group" aria-label="可选模型"></div>
+    <label id="effortRow"><span>思考强度</span><select id="effort"></select></label>
     <p id="modelNote" role="status"></p>
+    <button id="applyModel" class="new">应用选择</button>
   </section>
-  <section class="recent"><div class="section-title"><h2 id="pastTitle">最近讨论</h2><button id="history">全部<span data-icon="next"></span></button></div>
+  <section class="recent" aria-labelledby="pastTitle"><div class="section-title"><h2 id="pastTitle">最近讨论</h2>
+    <button id="archiveList" aria-controls="historyList">已归档</button>
+    <button id="history" aria-controls="historyList">全部<span data-icon="next"></span></button></div>
+    <div id="archiveNotice" role="status" hidden></div>
     <div id="historyList"></div></section>
-  <div class="bottom"><button id="folder"><span data-icon="folder"></span>打开记录目录</button>
+  <section id="usagePanel" hidden>
+    <div class="modelHeader"><button id="usageBack" class="icon" data-icon="next" aria-label="返回"></button><h2>剩余额度</h2><button id="usageRefresh" class="icon" data-icon="retry" title="刷新额度" aria-label="刷新额度"></button></div>
+    <div id="usageScroll"><div id="usageRows"></div>
+    <p>每 5 分钟刷新。每日提醒只统计本机讨论室调用，含重试，午夜归零。0 表示关闭，不会中断任务。</p>
+    </div>
+    <div id="saved" role="status"></div><button class="new" id="saveLimits">保存提醒</button>
+  </section>
+  <div class="bottom"><button id="folder" class="icon" aria-label="打开记录目录" title="打开记录目录" data-icon="folder"></button>
+    <button id="usageOpen">额度</button>
+    <select id="lang" aria-label="语言" title="语言"><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="en">English</option></select>
    <button id="theme" class="icon" data-icon="theme" aria-label="切换外观" title="切换外观"></button></div>
 </aside>
 <main>
@@ -57,6 +73,7 @@
       <button id="retry" hidden><span data-icon="retry"></span><span id="retryLabel">重新讨论</span></button>
       <button id="final" hidden>只看汇总</button>
       <button id="copy" hidden><span data-icon="copy"></span><span id="copyLabel">复制汇总</span></button>
+      <button id="archiveCurrent" hidden></button>
       <button id="themeTop" title="切换外观" aria-label="切换外观" class="icon" data-icon="theme"></button>
     </div>
   </header>
@@ -69,6 +86,17 @@
     </div>
     <div id="dock" class="column">
       <div id="feedback" hidden role="status"></div>
+      <div id="runBar" role="group" aria-label="运行设置">
+        <button id="project" title="选择工作区"><span data-icon="folder"></span><span id="projectName">选择工作区</span></button>
+        <select id="access" aria-label="权限">
+          <option value="read">仅讨论</option><option value="workspace">工作区内工作</option><option value="full">完全接管</option>
+        </select>
+        <select id="speed" aria-label="GPT 速度" title="GPT 速度">
+          <option value="">GPT · 默认</option><option value="default">GPT · 标准</option><option value="priority">GPT · 快速</option>
+        </select>
+        <button role="switch" aria-checked="false" id="group" title="执行时允许 DeepSeek 使用智能体团队，可能增加用量"><span>DeepSeek 团队</span><i aria-hidden="true"></i></button>
+      </div>
+      <div id="scopeHint" hidden></div>
       <div id="composer">
         <textarea id="input" rows="2" maxlength="36000" placeholder="输入问题或任务…" aria-label="输入消息" spellcheck="false"></textarea>
         <div class="tools">
@@ -90,8 +118,14 @@
       <button data-example="为一个记账应用设计首页，给出布局、核心流程和验收用例。"><span data-icon="task"></span><span>为记账应用设计首页，梳理核心流程和验收用例</span><span data-icon="arrow"></span></button>
     </div>
   </div>
-  <footer>消息由三方在线服务处理，会使用各自账号的额度。请勿发送敏感信息。</footer>
+  <div id="usageAlert" role="status" hidden></div><footer>消息由三方在线服务处理，会使用各自账号的额度。请勿发送敏感信息。</footer>
   <button id="jump" hidden>查看最新发言 ↓</button>
 </main>
 </div>
+<dialog id="confirmFull" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">允许本轮完全接管？</h2>
+  <p>三位助手可在当前用户权限下执行命令，读写工作区外的文件，操作不会逐个确认。只对可信项目和任务使用。</p>
+  <strong id="confirmPath"></strong>
+  <form method="dialog"><button value="cancel" autofocus>取消</button><button value="yes">仅本轮允许</button></form>
+</dialog>
 <script nonce="deskview">/*LOGIC*/</script></body></html>
