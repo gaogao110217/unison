@@ -8,10 +8,12 @@ using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-// UTF-8 JSON over the two inherited pipes only. No listener, address bar or file URLs.
+// Native messages use inherited pipes. Optional WebRTC uses local, bundled code.
 sealed class Desk : Form
 {
     readonly WebView2 browser = new WebView2();
+    readonly PointerLayer pointers = new PointerLayer();
+    readonly Dictation voice;
     readonly string here = AppDomain.CurrentDomain.BaseDirectory;
     readonly string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AI-Team","view");
     StreamWriter writer;
@@ -21,6 +23,12 @@ sealed class Desk : Form
 
     Desk()
     {
+        voice=new Dictation(this,(status,text)=>{
+            if(!IsDisposed && !browser.IsDisposed)
+                browser.CoreWebView2.PostWebMessageAsJson(new System.Web.Script.Serialization.JavaScriptSerializer()
+                    .Serialize(new{type="voice",status=status,text=text}));
+        });
+        FormClosed += (s,e)=>{pointers.Dispose();voice.Dispose();};
         Text = "Unison";
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
@@ -60,6 +68,11 @@ sealed class Desk : Form
             core.WebMessageReceived += (a,b)=>{
                 string data=b.WebMessageAsJson;
                 if (b.Source!="about:blank") return;
+                if (data=="\"voice:stop\""){voice.Stop();return;}
+                if (data=="\"voice:cancel\""){voice.Cancel();return;}
+                if (data=="\"voice:zh-CN\"" || data=="\"voice:zh-TW\"" || data=="\"voice:en-US\""){
+                    voice.Start(data.Substring(7,5));return;
+                }
                 if (data=="\"dark\"" || data=="\"light\"") {
                     int mode=data=="\"dark\""?1:0;
                     try {DwmSetWindowAttribute(Handle,20,ref mode,4);} catch {}
@@ -77,7 +90,8 @@ sealed class Desk : Form
             };
             string html=File.ReadAllText(Path.Combine(here,"index.html"))
                 .Replace("/*THEME*/",File.ReadAllText(Path.Combine(here,"style.css")))
-                .Replace("/*LOGIC*/",File.ReadAllText(Path.Combine(here,"app.js")));
+                .Replace("/*LOGIC*/",File.ReadAllText(Path.Combine(here,"app.js")).Replace("/*PHONE*/",
+                    File.ReadAllText(Path.Combine(here,"direct.js"))+"\n"+File.ReadAllText(Path.Combine(here,"phone.js"))));
             browser.NavigateToString(html);
         }
         catch(Exception ex) {
@@ -92,8 +106,12 @@ sealed class Desk : Form
                 string line;
                 while ((line=reader.ReadLine())!=null) {
                     var msg=line;
-                    BeginInvoke((Action)(()=>{if(!IsDisposed && !browser.IsDisposed)
-                        browser.CoreWebView2.PostWebMessageAsJson(msg);}));
+                    BeginInvoke((Action)(()=>{
+                        if(IsDisposed || browser.IsDisposed) return;
+                        if(msg.StartsWith("@pointer ",StringComparison.Ordinal)){
+                            pointers.Accept(msg,this);
+                        } else browser.CoreWebView2.PostWebMessageAsJson(msg);
+                    }));
                 }
             }
             BeginInvoke((Action)(()=>Close()));

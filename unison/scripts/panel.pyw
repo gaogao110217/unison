@@ -1,6 +1,7 @@
 """Desktop view adapter. The same Room engine powers the discussion and previous history."""
 import json
 import usage
+from mobile import Mobile
 import os
 import queue
 from pathlib import Path
@@ -49,8 +50,10 @@ def theme():
 class Desktop:
     def __init__(self, send, room=None, base=BASE):
         self.room = room or Room(base)
+        self.room.pointer_events=queue.SimpleQueue()
         self.base = base
         self.send = send
+        self.mobile=Mobile(send,self.from_mobile)
         self.begin = time.monotonic()
         self.due = None
         self.paths = {}
@@ -79,6 +82,7 @@ class Desktop:
 
     def snapshot(self, **extra):
         r = self.room
+        self.mobile.version+=1
         self.send(dict(type="state", rev=r.rev, calls=r.calls, total=r.total, mode=r.mode,
                        state=r.state, active=r.active, phase=r.phase, tasks=r.tasks,
                        flags=r.flags, lead=r.lead, messages=r.messages, phases=PHASES,
@@ -86,6 +90,48 @@ class Desktop:
                        speakers=MAPPING, people=PEOPLE, folder=r.folder.name if r.folder else "",
                        aside=r.asides[0][0] if r.asides else None,
                        elapsed=int(time.monotonic()-self.begin), **extra))
+
+    def from_mobile(self,obj,workspace):
+        r=self.room
+        op=obj["op"]
+        error=""
+        if op!="state" and (obj.get("rev")!=r.rev or obj.get("active")!=r.active):
+            error="电脑上的任务状态已变化，请核对后再操作。"
+        elif op=="stop" and r.active:
+            self.command({"action":"stop"})
+        elif op=="send":
+            text=obj.get("text")
+            choice=obj.get("choice")
+            if not isinstance(text,str) or not 0<len(text.strip())<=8000 or choice not in ("auto","task","chat"):
+                error="请输入 1 至 8000 字的消息。"
+            elif r.active and choice=="auto":
+                error="请明确选择随问或重启分工。"
+            elif workspace and (self.workspace!=workspace or self.browsing):
+                error="工作区已变化，请重新配对。"
+            else:
+                try:
+                    r.next_scope=self.scope(dict(access="workspace" if workspace else "read",workspace=workspace),r.route(text,choice))
+                    if r.submit(text,choice,mobile=True):
+                        self.pointer()
+                        self.begin=time.monotonic()
+                        self.due=self.begin+.85
+                    self.snapshot()
+                except ValueError:
+                    error="无法发送，请检查会话长度和工作区。"
+        if obj.get("version")==self.mobile.version and not error:
+            return dict(unchanged=True)
+        rows=[]
+        remaining=110000
+        for m in reversed(r.messages[-150:]):
+            if remaining<=0: break
+            body=m["text"]
+            if len(body)>remaining: body="…"+body[-remaining:]
+            remaining-=len(body)
+            rows.append(dict(who=MAPPING.get(m["who"],m["who"]),text=body,kind=m["kind"]))
+        return dict(error=error,version=self.mobile.version,rev=r.rev,active=r.active,
+                    state=r.state,phase=PHASES[r.phase] if r.mode=="task" and 0<=r.phase<len(PHASES) else "",
+                    calls=r.calls,workspace=Path(workspace).name if workspace else "",
+                    messages=rows[::-1],shortened=len(rows)<len(r.messages) or remaining<=0)
 
     def history(self, **extra):
         items, self.paths = [], {}
@@ -106,9 +152,18 @@ class Desktop:
         self.send(dict(type="history",items=items,**extra))
         self.last_history=(self.room.folder,self.room.rev)
 
+    def pointer(self,name="clear",hint=()):
+        settings=self.monitor.last or {}
+        lang=settings.get("lang","zh-CN")
+        if name=="clear" or settings.get("pointers",False):
+            self.send(dict(type="pointer",name=name,hint=hint,lang=lang if lang in usage.LANGS else "zh-CN"))
+
     def switch(self, room):
+        if self.mobile.active: self.mobile.close()
+        self.pointer()
         self.threads=[t for t in self.threads+self.room.threads if t.is_alive()]
         self.room=room
+        room.pointer_events=queue.SimpleQueue()
         self.workspace=""
         self.due=None
         self.snapshot(reset=True)
@@ -119,12 +174,23 @@ class Desktop:
         r=self.room
         if action=="ready":
             self.ready=True
+            self.mobile.publish(self.mobile.status)
             self.monitor.refresh(team.executables())
             self.send(self.monitor.poll(True))
             self.snapshot(reset=True, theme=theme())
             self.history()
             self.catalog.refresh(team.executables())
             self.send(self.catalog.packet())
+        elif action=="mobile_start" and not self.mobile.active:
+            workspace=""
+            if data.get("write") is True:
+                if not self.workspace or self.browsing or self.workspace!=data.get("workspace"):
+                    self.mobile.publish("error")
+                    return
+                workspace=self.workspace
+            self.mobile.open(workspace,data.get("route","lan"))
+        elif action in ("mobile_close","mobile_allow","mobile_forget"):
+            self.mobile.action(action)
         elif action=="browse" and not self.browsing:
             self.browsing=True
             threading.Thread(target=choose_folder,args=(self.workspace,self.folders),daemon=True).start()
@@ -149,10 +215,16 @@ class Desktop:
         elif action=="refresh_usage":
             self.monitor.refresh(team.executables())
             self.send(self.monitor.poll(True))
-        elif action in ("preference","limits"):
+        elif action=="preview_pointers" and not r.active:
+            self.pointer("preview")
+        elif action in ("preference","limits","pointers"):
             try:
                 if action=="limits":
                     usage.setlimits(data["limits"])
+                elif action=="pointers":
+                    if type(data.get("enabled")) is not bool: raise ValueError()
+                    usage.setpref("pointers",int(data["enabled"]))
+                    if not data["enabled"]: self.pointer()
                 else:
                     usage.setpref("lang",data["value"])
                 self.send(dict(self.monitor.poll(True),saved=action=="limits"))
@@ -167,10 +239,12 @@ class Desktop:
                 self.send(dict(type="error",message="请重新选择工作区并确认权限。"))
                 return
             if r.submit(data["text"],data["choice"]):
+                self.pointer()
                 self.begin=time.monotonic()
                 self.due=self.begin+.85
             self.snapshot(accepted=True)
         elif action=="stop":
+            self.pointer()
             self.due=None
             r.cancel()
             self.snapshot()
@@ -181,6 +255,7 @@ class Desktop:
                 self.send(dict(type="error",message="请重新选择工作区并确认权限。"))
                 return
             r.retry()
+            self.pointer()
             self.begin=time.monotonic()
             self.due=self.begin+.85
             self.snapshot()
@@ -209,15 +284,19 @@ class Desktop:
             self.history()
 
     def tick(self):
+        self.mobile.tick()
         if self.browsing and not self.folders.empty():
             result=self.folders.get()
             self.browsing=False
-            if result: self.workspace=result
+            if result:
+                if self.mobile.workspace and result!=self.mobile.workspace: self.mobile.close()
+                self.workspace=result
             self.send(dict(type="workspace",path=self.workspace,failed=result is None,changed=bool(result)))
         if time.monotonic()>=self.monitor.next:
             self.monitor.refresh(team.executables())
         packet=self.monitor.poll()
         if packet:
+            if not packet.get("pointers"): self.pointer()
             self.send(packet)
         if self.catalog.poll():
             self.send(self.catalog.packet())
@@ -226,8 +305,19 @@ class Desktop:
             self.room.launch()
         if self.room.drain():
             self.snapshot()
+        hints={}
+        for _ in range(128):
+            try:
+                rev,name,hint=self.room.pointer_events.get_nowait()
+            except queue.Empty:
+                break
+            if rev==self.room.rev and not self.room.stop.is_set() and name in PEOPLE:
+                hints[name]=hint
+        for name,hint in hints.items():
+            self.pointer(name,hint)
 
     def close(self):
+        self.mobile.close(False)
         self.room.stop.set()
         try:
             self.room.cancel()
@@ -250,7 +340,11 @@ def run():
             received.put(None)
 
     def send(data):
-        process.stdin.write(json.dumps(data, ensure_ascii=True, separators=(",",":")).encode("ascii")+b"\n")
+        if data.get("type")=="pointer":
+            line=" ".join(("@pointer",data["name"],data["lang"],*map(str,data["hint"])))
+        else:
+            line=json.dumps(data, ensure_ascii=True, separators=(",",":"))
+        process.stdin.write(line.encode("ascii")+b"\n")
         process.stdin.flush()
 
     desktop=Desktop(send)

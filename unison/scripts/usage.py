@@ -34,6 +34,8 @@ def record(name):
 def setpref(name,value):
     if name=="lang":
         if value not in LANGS: raise ValueError()
+    elif name=="pointers":
+        if type(value)!=int or value not in (0,1): raise ValueError()
     elif name not in models.PEOPLE or type(value)!=int or not 0<=value<=99999:
         raise ValueError()
     try:
@@ -47,10 +49,10 @@ def local():
         with open_db() as db:
             prefs=dict(db.execute("SELECT name,value FROM prefs"))
             totals=dict(db.execute("SELECT name,n FROM totals WHERE day=?",(day(),)))
-        return dict(lang=prefs.get("lang","zh-CN"),totals=totals,
+        return dict(lang=prefs.get("lang","zh-CN"),totals=totals,pointers=prefs.get("pointers","1")=="1",
                     limits={n:int(prefs.get(n,0)) for n in models.PEOPLE})
     except (sqlite3.Error,OSError,ValueError):
-        return dict(lang="zh-CN",totals=None,limits={})
+        return dict(lang="zh-CN",totals=None,limits={},pointers=False)
 
 def setlimits(items):
     if not isinstance(items,dict) or set(items)!=set(models.PEOPLE) or any(

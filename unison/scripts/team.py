@@ -222,7 +222,7 @@ def extract(name, code, stdout, stderr, cwd):
 
 
 def invoke(name, exe, prompt, timeout, stop, model="", *, effort="", speed="", group=False,
-           access="read", workspace=""):
+           access="read", workspace="", activity=None):
     if not exe:
         raise WorkerError(f"未找到 {NAMES[name]} 的命令行入口。")
     if stop.is_set():
@@ -237,6 +237,11 @@ def invoke(name, exe, prompt, timeout, stop, model="", *, effort="", speed="", g
             run_dir=project
         args, env, data = command(name, exe, prompt, cwd, timeout, model, effort=effort,
                                   speed=speed,group=group,access=access)
+        stream=None
+        if activity and access!="read":
+            from pointer_events import ToolStream
+            stream=ToolStream(name,activity)
+            if name=="codex": args.insert(2,"--json")
         # On Windows communicate(input=...) may block writing a full pipe before
         # the timeout starts. A delete-on-close stdin handle avoids that write.
         with tempfile.TemporaryFile(mode="w+b") as source:
@@ -246,6 +251,10 @@ def invoke(name, exe, prompt, timeout, stop, model="", *, effort="", speed="", g
                             stdin=source, stdout=sp.PIPE, stderr=sp.PIPE)
         until = time.monotonic() + timeout
         try:
+            reader=None
+            if stream:
+                reader=stream.start(proc.stdout)
+                proc.stdout=None  # communicate still drains stderr and monitors exit.
             while True:
                 if stop.is_set():
                     raise WorkerError("已取消")
@@ -260,6 +269,9 @@ def invoke(name, exe, prompt, timeout, stop, model="", *, effort="", speed="", g
         finally:
             if proc.poll() is None:
                 terminate(proc)
+            if reader:
+                reader.join(3)
+                out=stream.final
         try:
             return extract(name, proc.returncode, out, err, cwd)
         except WorkerError as exc:

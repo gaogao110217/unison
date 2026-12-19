@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-deskview'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'nonce-deskview'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>Unison</title>
 <style>/*THEME*/</style>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+ <symbol id="i-mic" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6"/></symbol>
+ <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18.5h4"/></symbol>
+ <symbol id="i-pointer" viewBox="0 0 24 24"><path d="m5 4 15 7-7 2-2 7zM3 12H1m11-9V1m-9 2L1.5 1.5"/></symbol>
  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="4" rx="1.5"/><path d="M4 8v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M9.5 12h5"/></symbol>
  <symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 12v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M12 15V3m-5 5 5-5 5 5"/></symbol>
  <symbol id="i-brand" viewBox="0 0 24 24"><path d="M5 16.5A8.3 8.3 0 0 1 2 10c0-4 4-7.5 9.7-7.5S22 6 22 10.6s-4 8.1-10 8.1a12 12 0 0 1-3.1-.4L3 21Z"/><path stroke-width="2.5" d="M8 10.7h.01m4 0h.01m4 0h.01"/></symbol>
@@ -32,7 +35,7 @@
 </svg>
 <div class="shell" id="shell">
 <aside id="rail" aria-label="讨论导航">
-  <div class="brand"><svg aria-hidden="true" viewBox="0 0 100 100" style="width:32px;height:32px;stroke:none"><rect x="1" y="1" width="98" height="98" rx="23" fill="#152036"/><g stroke="#f8f8f2" fill="none" stroke-width="7.5" stroke-linecap="round"><path d="M22 26V50a28 28 0 0 0 56 0V26M36 34V50a14 14 0 0 0 28 0V34"/><path stroke="#8acbff" d="M50 22V50"/></g></svg>Unison<button id="collapse" class="icon" aria-label="收起侧栏" title="收起侧栏" data-icon="sidebar"></button></div>
+  <div class="brand"><svg aria-hidden="true" viewBox="0 0 100 100" style="width:32px;height:32px;stroke:none"><rect x="1" y="1" width="98" height="98" rx="23" fill="#152036"/><g stroke="#f8f8f2" fill="none" stroke-width="7.5" stroke-linecap="round"><path d="M22 26V50a28 28 0 0 0 56 0V26M36 34V50a14 14 0 0 0 28 0V34"/><path stroke="#8acbff" d="M50 22V50"/></g></svg>Unison<button id="pointerOpen" class="icon" data-icon="pointer" title="助手光标" aria-label="助手光标"></button><button id="collapse" class="icon" aria-label="收起侧栏" title="收起侧栏" data-icon="sidebar"></button></div>
   <button id="new" class="new"><span data-icon="new"></span>新建讨论<kbd>Ctrl N</kbd></button>
   <section id="members"><h2>协作成员与模型</h2><div id="agents"></div></section>
   <section id="modelPicker" aria-label="选择模型" hidden>
@@ -54,6 +57,14 @@
     <button id="history" aria-controls="historyList">全部<span data-icon="next"></span></button></div>
     <div id="archiveNotice" role="status" hidden></div>
     <div id="historyList"></div></section>
+  <section id="pointerPanel" hidden>
+    <div class="modelHeader"><button id="pointerBack" class="icon" data-icon="next" aria-label="返回"></button><h2>助手光标</h2></div>
+    <button role="switch" aria-checked="true" id="pointerToggle" aria-describedby="pointerHelp"><span>显示操作光标</span><i aria-hidden="true"></i></button>
+    <p id="pointerHelp">执行任务时，每位助手调用工具都会显示自己的光标。没有屏幕坐标时，位置会标为示意。</p>
+    <p>光标仅供查看，靠近你的鼠标时会自动隐藏。</p>
+    <button id="pointerPreview" class="new" data-icon="pointer">预览三方光标</button>
+    <p id="pointerNote">预览约 5 秒，不消耗模型额度。</p>
+  </section>
   <section id="usagePanel" hidden>
     <div class="modelHeader"><button id="usageBack" class="icon" data-icon="next" aria-label="返回"></button><h2>剩余额度</h2><button id="usageRefresh" class="icon" data-icon="retry" title="刷新额度" aria-label="刷新额度"></button></div>
     <div id="usageScroll"><div id="usageRows"></div>
@@ -70,6 +81,7 @@
   <header><button id="expand" class="icon" aria-label="展开侧栏" title="展开侧栏" data-icon="sidebar"></button>
     <strong id="title">讨论室</strong><span id="status" role="status">准备就绪</span>
     <div class="actions">
+      <button id="mobileOpen" class="icon" title="手机遥控" aria-label="手机遥控" data-icon="phone"></button>
       <button id="retry" hidden><span data-icon="retry"></span><span id="retryLabel">重新讨论</span></button>
       <button id="final" hidden>只看汇总</button>
       <button id="copy" hidden><span data-icon="copy"></span><span id="copyLabel">复制汇总</span></button>
@@ -106,6 +118,7 @@
             <button data-mode="task" aria-pressed="false"><span data-icon="task"></span>分工执行</button>
           </div>
           <div class="sendgroup">
+           <button id="voice" class="icon" title="语音输入" aria-label="语音输入" aria-pressed="false" data-icon="mic"></button>
            <button id="stop" hidden><span data-icon="stop"></span>停止</button>
            <button id="send" disabled title="Ctrl + Enter 发送"><span id="sendLabel">发送</span><span data-icon="send"></span></button>
           </div>
@@ -122,6 +135,32 @@
   <button id="jump" hidden>查看最新发言 ↓</button>
 </main>
 </div>
+<dialog id="mobile" aria-labelledby="mobileTitle">
+  <div class="mobileHead"><h2 id="mobileTitle">手机遥控</h2><button class="icon" id="mobileHide" aria-label="关闭">×</button></div>
+  <p id="mobileStatus" role="status"></p>
+  <div id="mobileSetup">
+    <p>只共享当前讨论，可查看回复、发消息和停止任务。消息在两端加密。请保持电脑联网和唤醒。</p>
+    <label for="mobileRoute">连接线路</label>
+    <select id="mobileRoute" aria-label="连接线路">
+      <option value="lan">仅局域网</option>
+      <option value="p2p">局域网优先，允许跨网 P2P</option>
+    </select>
+    <small id="mobileRouteInfo"></small>
+    <label><input type="checkbox" id="mobileWrite">允许手机任务修改所选工作区</label>
+    <small id="mobilePath"></small>
+  </div>
+  <canvas id="mobileQR" hidden></canvas>
+  <strong id="mobileCode" hidden></strong>
+  <p id="mobileScope" hidden></p>
+  <p id="directStatus" role="status" hidden></p>
+  <p id="deviceLabel" hidden></p>
+  <div class="mobileButtons">
+    <button id="mobileForget" hidden>移除设备</button>
+    <button id="mobileEnd" hidden>断开连接</button>
+    <button class="new" id="mobileStart">开启远程连接</button>
+    <button class="new" id="mobileAllow" hidden>确认配对</button>
+  </div>
+</dialog>
 <dialog id="confirmFull" aria-labelledby="confirmTitle">
   <h2 id="confirmTitle">允许本轮完全接管？</h2>
   <p>三位助手可在当前用户权限下执行命令，读写工作区外的文件，操作不会逐个确认。只对可信项目和任务使用。</p>
